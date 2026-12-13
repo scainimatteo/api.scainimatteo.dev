@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path"
+	"time"
 
 	"api.scainimatteo.dev/firefly"
 	grandigiochinigiorno "api.scainimatteo.dev/grandi-giochini-giorno"
@@ -18,6 +20,8 @@ import (
 )
 
 var config services.Config
+
+const healthDatabaseTimeout = 2 * time.Second
 
 func main() {
 	err := loadConfig("config.json")
@@ -56,6 +60,8 @@ func main() {
 		Config: config,
 	}
 
+	http.HandleFunc("/health", handleHealth(db))
+
 	http.HandleFunc("/firefly/webhook", fireflyService.HandleWebhook)
 	http.HandleFunc("/firefly/csv", fireflyService.HandleCSVImport)
 
@@ -85,6 +91,23 @@ func loadConfig(filename string) error {
 
 	byteValue, _ := io.ReadAll(file)
 	return json.Unmarshal(byteValue, &config)
+}
+
+// handleHealth risponde 200 se il servizio è attivo e il database risponde,
+// 503 altrimenti. Lo usa pi-status per controllare l'api.
+func handleHealth(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), healthDatabaseTimeout)
+		defer cancel()
+
+		err := db.PingContext(ctx)
+		if err != nil {
+			http.Error(w, "database non raggiungibile", http.StatusServiceUnavailable)
+			return
+		}
+
+		fmt.Fprintln(w, "ok")
+	}
 }
 
 func handleDynamicRedirect(w http.ResponseWriter, r *http.Request) {
