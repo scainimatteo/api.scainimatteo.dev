@@ -83,6 +83,11 @@ func (s VikunjaService) HandleCreateTaskWebhook(w http.ResponseWriter, r *http.R
 			s.HandleCalendar(task)
 		}
 	}
+
+	err = s.ensureDueDateReminder(task)
+	if err != nil {
+		log.Printf("errore aggiunta promemoria alla scadenza: %v", err)
+	}
 }
 
 func (s VikunjaService) HandleUpdateTaskWebhook(w http.ResponseWriter, r *http.Request) {
@@ -112,6 +117,11 @@ func (s VikunjaService) HandleUpdateTaskWebhook(w http.ResponseWriter, r *http.R
 				log.Printf("errore fix hours: %v", err)
 			}
 		}
+	}
+
+	err = s.ensureDueDateReminder(task)
+	if err != nil {
+		log.Printf("errore aggiunta promemoria alla scadenza: %v", err)
 	}
 
 	w.WriteHeader(http.StatusOK)
