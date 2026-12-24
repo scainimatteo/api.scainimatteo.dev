@@ -188,13 +188,22 @@ func (s VikunjaService) HandleReminder(task *Task, projectTitle string) {
 	if projectTitle == "" {
 		projectTitle = "Reminder"
 	}
-	title := projectTitle + " - " + task.Title
+	taskTitle := task.Title
+	parentTitle := task.ParentTitle()
+	if parentTitle != "" {
+		taskTitle = parentTitle + " - " + task.Title
+	}
+	title := projectTitle + " - " + taskTitle
+
 	message := fmt.Sprintf("https://vikunja.scainimatteo.dev/tasks/%d", task.ID)
 	description := htmlToText(task.Description)
 	if description != "" {
 		message = description + "\n\n" + message
 	}
-	s.Pushover.Send(title, message, s.Config.VikunjaPushoverToken)
+
+	// Il link per completare il task va nel supplementary URL di Pushover, sotto il messaggio
+	link := completeLink(task)
+	s.Pushover.SendWithURL(title, message, s.Config.VikunjaPushoverToken, link, completeLinkTitle)
 }
 
 func htmlToText(content string) string {
@@ -221,9 +230,28 @@ func (s VikunjaService) CompleteTask(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Errore conversione ID", http.StatusBadRequest)
 		return
 	}
+
+	// due è facoltativo: c'è nei link delle notifiche, manca quando l'endpoint si apre a mano dal browser
+	dueParam := r.URL.Query().Get("due")
+	checkDue := dueParam != ""
+	due, err := strconv.ParseInt(dueParam, 10, 64)
+	if checkDue && err != nil {
+		http.Error(w, "Parametro due non valido", http.StatusBadRequest)
+		return
+	}
+
 	task, err := s.GetTaskByID(id)
 	if err != nil {
 		http.Error(w, "Errore ottenimento task", http.StatusInternalServerError)
+		return
+	}
+
+	// Con due il link vale solo per la scadenza per cui è stato inviato: se la scadenza
+	// è cambiata (ripetizione già completata) un secondo click non completa la successiva
+	currentDue := completeLinkDue(task)
+	dueChanged := checkDue && currentDue != due
+	if task.Done || dueChanged {
+		writeText(w, http.StatusOK, "Task "+task.Title+" già completato o con scadenza cambiata"+nextDueText(task))
 		return
 	}
 
@@ -239,10 +267,7 @@ func (s VikunjaService) CompleteTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	timezone, _ := time.LoadLocation("Europe/Rome")
-
-	w.WriteHeader(http.StatusOK)
-	w.Write([]byte("Task " + updatedTask.Title + " completato. Prossima scadenza: " + updatedTask.DueDate.In(timezone).Format("2006-01-02 15:04")))
+	writeText(w, http.StatusOK, "Task "+updatedTask.Title+" completato"+nextDueText(updatedTask))
 }
 
 func (s VikunjaService) completeTask(task *Task) error {
