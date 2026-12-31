@@ -42,4 +42,5 @@ type GrandiGiochiniGiorno struct {
 	RestCountriesURL    string `json:"restCountriesUrl"`
 	RestCountriesTotal  int    `json:"restCountriesTotal"`
 	RestCountriesFilter string `json:"restCountriesFilter"`
+	StatisticsToken     string `json:"statisticsToken"`
 }

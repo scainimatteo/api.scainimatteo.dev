@@ -58,6 +58,7 @@ func main() {
 	}
 	grandiGiochiniGiornoService := grandigiochinigiorno.GrandiGiochiniGiornoService{
 		Config: config,
+		DB:     db,
 	}
 
 	http.HandleFunc("/health", handleHealth(db))
@@ -76,6 +77,7 @@ func main() {
 	http.HandleFunc("/grandi-giochini-giorno/parola-del-giorno", grandiGiochiniGiornoService.GetParolaDelGiorno)
 	http.HandleFunc("/grandi-giochini-giorno/bandiera-del-giorno/landing", handleDynamicRedirect)
 	http.HandleFunc("/grandi-giochini-giorno/bandiera-del-giorno", grandiGiochiniGiornoService.GetBandieraDelGiorno)
+	http.HandleFunc("/grandi-giochini-giorno/statistics/{game}", grandiGiochiniGiornoService.HandleStatistics)
 
 	fmt.Printf("🚀 Server in ascolto sulla porta %s...\n", config.Port)
 	log.Fatal(http.ListenAndServe(":"+config.Port, nil))

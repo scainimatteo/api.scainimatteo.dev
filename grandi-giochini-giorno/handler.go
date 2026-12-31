@@ -2,6 +2,7 @@ package grandigiochinigiorno
 
 import (
 	"bufio"
+	"database/sql"
 	_ "embed"
 	"encoding/json"
 	"fmt"
@@ -26,6 +27,7 @@ var bandieraDelGiornoTemplate string
 
 type GrandiGiochiniGiornoService struct {
 	Config services.Config
+	DB     *sql.DB
 }
 
 type datiBandieraDelGiorno struct {
